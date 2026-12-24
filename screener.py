@@ -8,18 +8,18 @@ import yfinance as yf
 
 TICKERS = [
     "APH",
-    "CB",
-    "INTC",
     "META",
-    "PANW",
-    "FICO",
-    "TTWO",
-    "MDB",
-    "XLK",
-    "SPCX",
+    "MSFT",
+    "GOOGL",
+    "AMZN",
+    "COST",
+    "WMT",
+    "JNJ",
+    "XOM",
+    "NEE",
 ]
 
-ETF_TICKERS = {"XLK"}
+ETF_TICKERS = set()
 
 METRIC_COLS = [
     "P/E",
@@ -36,10 +36,10 @@ def fetch_metrics(tickers):
         try:
             info = yf.Ticker(symbol).info or {}
             quote_type = (
-    "ETF"
-    if symbol in ETF_TICKERS or info.get("quoteType") == "ETF"
-    else (info.get("quoteType") or "EQUITY")
-)
+                "ETF"
+                if symbol in ETF_TICKERS or info.get("quoteType") == "ETF"
+                else (info.get("quoteType") or "EQUITY")
+            )
             sector = info.get("sector") or ("ETF" if quote_type == "ETF" else "N/A")
             price = info.get("currentPrice")
             if price is None:
@@ -99,6 +99,7 @@ def save_chart(df):
     fig, ax = plt.subplots(figsize=(9, 5.5))
     financials = plot_df[plot_df["Sector"] == "Financial Services"]
     other_equities = plot_df[plot_df["Sector"] != "Financial Services"]
+
     if not other_equities.empty:
         ax.scatter(
             other_equities["EV/EBITDA"],
@@ -114,15 +115,14 @@ def save_chart(df):
             s=110,
             marker="D",
             color="#d97706",
-            label="Financials/Insurer (CB)",
+            label="Financial Services",
             zorder=3,
         )
 
     offsets = {
-        "INTC": (-8, -4),
-        "META": (-8, 4),
-        "PANW": (-8, -14),
-        "MDB": (-6, 8),
+        "META": (-8, -3),
+        "MSFT": (-8, 6),
+        "AMZN": (-8, -3),
     }
     for _, row in plot_df.iterrows():
         ticker = row["Ticker"]
@@ -144,9 +144,14 @@ def save_chart(df):
     ax.set_xlim(x_min * 0.75, x_max * 1.4)
     ax.margins(y=0.14)
 
-    ticks = [t for t in [5, 10, 20, 50, 100, 200, 300, 500] if x_min * 0.75 <= t <= x_max * 1.35]
-    ax.set_xticks(ticks)
-    ax.set_xticklabels([f"{t}x" for t in ticks])
+    ticks = [
+        t
+        for t in [5, 7, 10, 15, 20, 30, 50, 75, 100, 200, 300, 500]
+        if x_min * 0.75 <= t <= x_max * 1.35
+    ]
+    if ticks:
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([f"{t}x" for t in ticks])
     ax.minorticks_off()
 
     ax.axhline(0, color="black", linewidth=0.6, alpha=0.3, zorder=1)
@@ -171,11 +176,14 @@ def save_chart(df):
     ax.legend()
     ax.grid(alpha=0.3)
 
-    excluded_note = f" | Excluded (missing/non-positive): {', '.join(dropped)}" if dropped else ""
+    excluded_note = (
+        f" | Excluded (missing/non-positive): {', '.join(dropped)}" if dropped else ""
+    )
+    run_date = datetime.now(timezone.utc).strftime("%Y-%m-%d UTC")
     fig.text(
         0.01,
         0.01,
-        f"Source: Yahoo Finance (yfinance) | Run date: {datetime.now(timezone.utc).strftime('%Y-%m-%d UTC')} | Equities (n={len(plot_df)}){excluded_note}",
+        f"Source: Yahoo Finance (yfinance) | Run date: {run_date} | Equities (n={len(plot_df)}){excluded_note}",
         fontsize=8,
         color="gray",
     )
@@ -188,7 +196,7 @@ if __name__ == "__main__":
     df = fetch_metrics(TICKERS)
     if df.empty:
         print("No data fetched; existing output files were not changed.")
-        raise SystemExit(0)
+        raise SystemExit(1)
 
     df.to_csv("screener_output.csv", index=False)
     save_chart(df)
@@ -202,10 +210,11 @@ if __name__ == "__main__":
     print(display_df.to_string(index=False))
 
     equities = df[df["Type"] == "EQUITY"]
-    print("\n=== Operating Equity Medians (ETFs excluded) ===")
-    summary = pd.DataFrame({
-        "Median": equities[METRIC_COLS].median().round(2),
-        "Valid n": equities[METRIC_COLS].notna().sum(),
-    })
-    print(summary.to_string())
+    if not equities.empty:
+        print("\n=== Operating Equity Medians (ETFs excluded) ===")
+        summary = pd.DataFrame({
+            "Median": equities[METRIC_COLS].median().round(2),
+            "Valid n": equities[METRIC_COLS].notna().sum(),
+        })
+        print(summary.to_string())
     print("\nSaved: screener_output.csv and valuation_vs_roe.png")
