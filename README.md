@@ -1,4 +1,4 @@
-# Equity Ratio Screener
+# Equity Valuation Screener
 
 This Python script pulls the live market and financial data from Yahoo Finance (`yfinance`) for 10 operating companies across 7 sectors: `APH`, `META`, `MSFT`, `GOOGL`, `AMZN`, `COST`, `WMT`, `JNJ`, `XOM`, and `NEE`. It shows five valuation and balance sheet ratios, saves them to `screener_output.csv`, and plots `EV/EBITDA` against `ROE (%)`.
 
